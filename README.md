@@ -1,5 +1,23 @@
 # MFA Coverage Check
 
+Measure multifactor enrollment from an account export. Status 1 flags a gap.
+
+## Use in CI or automation
+
+From the repository root, run the bundled example:
+
+```sh
+python3 tool.py examples/accounts.csv
+```
+
+Expected result:
+
+```text
+{"accounts": 2, "enrolled": 1, "unenrolled": 1}
+```
+
+## Usage details
+
 Audit an offline identity-provider export for accounts without multi-factor authentication enrollment. Output contains aggregate counts and omits identifiers.
 
 ## Try it
