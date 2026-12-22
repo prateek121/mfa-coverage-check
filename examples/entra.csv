@@ -1,0 +1,3 @@
+Id,IsMfaRegistered,IsMfaCapable
+example-a,True,True
+example-b,True,False

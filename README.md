@@ -31,3 +31,15 @@ Export UTF-8 CSV with one row per account. Required header names are case-sensit
 Counts reflect only the accounts and enrollment snapshot in the supplied export. Confirm separately that MFA is enforced for sign-in and that the export includes the intended population. The checker neither connects to the identity provider nor changes accounts.
 
 Exit 0 means every listed account is enrolled, 1 means at least one is unenrolled, and 2 means an input error. Run `python3 -m unittest -v` for the regression suite. Requires only Python 3.
+
+## Microsoft Entra registration and capability
+
+A registered method can be disallowed by the authentication methods policy. To check that distinction offline, export the [Microsoft Graph registration report](https://learn.microsoft.com/en-us/graph/api/resources/userregistrationdetails?view=graph-rest-1.0) to CSV with `id`, `isMfaRegistered` and `isMfaCapable`. Include all pages for the intended population. This mode accepts case-insensitive headings, including PowerShell capitalization.
+
+```sh
+python3 tool.py --entra-csv examples/entra.csv
+```
+
+Both example accounts registered a method. Only one is capable under policy, so the command exits 1. The JSON count `registered_not_capable` is a subset of `registered`. Keep the source CSV private.
+
+In this mode, exit 0 means all listed accounts are capable. Exit 1 means at least one is unregistered or lacks an allowed method. Exit 2 means invalid input, including a row marked capable but unregistered. Review inconsistent data before relying on the report. Capability alone cannot establish whether sign-in requires MFA.
