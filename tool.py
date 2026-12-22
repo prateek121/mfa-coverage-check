@@ -5,7 +5,36 @@ import json
 import sys
 
 
-def summarize(source, entra=False):
+def expected_accounts(path, entra):
+    with open(path, encoding="utf-8-sig", newline="") as source:
+        reader = csv.reader(source, strict=True)
+        header = next(reader, [])
+        if entra:
+            header = [field.lower() for field in header]
+        field = "id" if entra else "account"
+        if header.count(field) != 1:
+            raise ValueError
+        index = header.index(field)
+        expected = set()
+        for row in reader:
+            if not row:
+                continue
+            if len(row) != len(header):
+                raise ValueError
+            account = row[index].strip()
+            if not account or account in expected:
+                raise ValueError
+            expected.add(account)
+        if not expected:
+            raise ValueError
+        return expected
+
+
+class PopulationMismatch(ValueError):
+    pass
+
+
+def summarize(source, entra=False, expected=None):
     reader = csv.reader(source, strict=True)
     header = next(reader, [])
     if entra:
@@ -39,6 +68,8 @@ def summarize(source, entra=False):
         enrolled += status == "true"
     if not accounts:
         raise ValueError
+    if expected is not None and accounts != expected:
+        raise PopulationMismatch
     if entra:
         return {"accounts": len(accounts), "registered": enrolled, "capable": capable,
                 "registered_not_capable": enrolled - capable, "unregistered": len(accounts) - enrolled}
@@ -51,10 +82,16 @@ def main():
     parser.add_argument("csv_file")
     parser.add_argument("--entra-csv", action="store_true",
                         help="compare Microsoft Graph MFA registration and capability")
+    parser.add_argument("--expected", metavar="CSV",
+                        help="require the same account IDs as an independent roster")
     args = parser.parse_args()
     try:
+        expected = expected_accounts(args.expected, args.entra_csv) if args.expected is not None else None
         with open(args.csv_file, encoding="utf-8-sig", newline="") as source:
-            result = summarize(source, args.entra_csv)
+            result = summarize(source, args.entra_csv, expected)
+    except PopulationMismatch:
+        print("Account IDs differ from the expected roster.", file=sys.stderr)
+        return 2
     except (OSError, ValueError, csv.Error):
         print("Unreadable CSV or invalid enrollment data.", file=sys.stderr)
         return 2

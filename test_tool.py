@@ -55,3 +55,25 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
         for data in [header, b"id,isMfaRegistered\na,true", b"id,Id,isMfaRegistered,isMfaCapable\na,b,true,true"]:
             self.assertEqual(self.run_tool("--entra-csv", self.input_file(data)).returncode, 2)
+
+    def test_entra_roster(self):
+        roster = self.input_file(b"Id\nprivate-b\nprivate-a\n")
+        first = b"id,isMfaRegistered,isMfaCapable\nprivate-a,true,true\n"
+        for tail, code in [(b"", 2), (b"private-c,true,true", 2),
+                           (b"private-b,true,false", 1), (b"private-b,true,true", 0),
+                           (b"private-b,true,true\nprivate-c,true,true", 2)]:
+            with self.subTest(tail=tail):
+                result = self.run_tool("--entra-csv", "--expected", roster, self.input_file(first + tail))
+                self.assertEqual(result.returncode, code)
+                self.assertNotIn("private", result.stdout + result.stderr)
+                if code == 2:
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("expected roster", result.stderr)
+
+    def test_generic_roster(self):
+        data = self.input_file(b"account,mfa_enrolled\nprivate,true\n")
+        for roster, code in [(b"account\nprivate", 0), (b"account\n", 2), (b"id\nprivate", 2),
+                             (b"account\nprivate\nprivate", 2), (b"account\nprivate,extra", 2)]:
+            result = self.run_tool(data, "--expected", self.input_file(roster))
+            self.assertEqual(result.returncode, code)
+            self.assertNotIn("private", result.stdout + result.stderr)

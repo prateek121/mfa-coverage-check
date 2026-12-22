@@ -43,3 +43,13 @@ python3 tool.py --entra-csv examples/entra.csv
 Both example accounts registered a method. Only one is capable under policy, so the command exits 1. The JSON count `registered_not_capable` is a subset of `registered`. Keep the source CSV private.
 
 In this mode, exit 0 means all listed accounts are capable. Exit 1 means at least one is unregistered or lacks an allowed method. Exit 2 means invalid input, including a row marked capable but unregistered. Review inconsistent data before relying on the report. Capability alone cannot establish whether sign-in requires MFA.
+
+## Check the account population
+
+A partial export can show 100% coverage. [Microsoft Graph](https://learn.microsoft.com/en-us/graph/paging) returns some results in pages. Collect every page, then compare the export with an independent roster for the same scope and date.
+
+```sh
+python3 tool.py --entra-csv examples/entra.csv --expected examples/roster.csv
+```
+
+The example matches both IDs and exits 1 for the capability gap. Use an `id` column for Entra or `account` for generic exports. IDs are case-sensitive after trimming whitespace. Missing, additional or duplicate IDs invalidate the comparison, even when row counts match. The command exits 2 without printing a coverage summary or identifiers. Keep both files private. A roster derived from the same incomplete export cannot detect omissions.
