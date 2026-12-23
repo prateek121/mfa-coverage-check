@@ -53,3 +53,38 @@ python3 tool.py --entra-csv examples/entra.csv --expected examples/roster.csv
 ```
 
 The example matches both IDs and exits 1 for the capability gap. Use an `id` column for Entra or `account` for generic exports. IDs are case-sensitive after trimming whitespace. Missing, additional or duplicate IDs invalidate the comparison, even when row counts match. The command exits 2 without printing a coverage summary or identifiers. Keep both files private. A roster derived from the same incomplete export cannot detect omissions.
+
+## Quarterly access review
+
+Count accounts that received a new role and have a gap in the current MFA export. Use an independent roster and the same stable identifiers in all three files. The bundled example runs offline from this checkout.
+
+```sh
+python3 tool.py examples/quarterly/accounts.csv --expected examples/quarterly/roster.csv --access-diff examples/quarterly/grants.json
+```
+
+The report exits 1. The one new grant went to an unenrolled account.
+
+```json
+{"accounts": 2, "enrolled": 1, "unenrolled": 1, "grants_added": 1, "grants_removed": 0, "grant_recipients": 1, "recipients_with_mfa_gap": 1}
+```
+
+Replace `roster.csv` with `incomplete-roster.csv` to simulate a missing roster entry. Expect exit 2 and no report. New recipients must appear on the roster, while removed grants may refer to former accounts. This check cannot detect people omitted from both the roster and the export unless they received a new grant.
+
+### Generate the diff locally
+
+In a fresh directory, clone [Access Review Diff](https://github.com/prateek121/access-review-diff) alongside this repository. Run the following in Bash with Python 3.9+.
+
+```bash
+git clone https://github.com/prateek121/access-review-diff.git
+git clone https://github.com/prateek121/mfa-coverage-check.git
+cd mfa-coverage-check
+set -o pipefail
+python3 ../access-review-diff/tool.py ../access-review-diff/examples/{before,after}.csv |
+  python3 tool.py examples/quarterly/accounts.csv --expected examples/quarterly/roster.csv --access-diff -
+```
+
+The pipe passes the detailed diff directly to the checker. Keep the raw exports and detailed diff private. Use a trusted runner and avoid printing the intermediate JSON. Only aggregate counts reach stdout. The checker expects `added` and `removed` arrays of distinct `[user, role]` pairs, with no pair in both arrays.
+
+Each recipient counts once, even with several new roles. With `--entra-csv`, the MFA gap means the recipient lacks a method allowed by policy. With generic exports, it means missing enrollment. These counts describe the current snapshot and cannot establish whether MFA was required when the role changed.
+
+With `--access-diff`, exit 0 means no grant changes and no MFA gaps. Exit 1 calls for review of any added or removed grant or MFA gap. Exit 2 indicates invalid input. The checker never changes accounts or grants.
